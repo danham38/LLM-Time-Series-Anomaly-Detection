@@ -8,8 +8,7 @@ Method:
        uses only observations before that reading, with fixed fitted parameters.
     4. Flag positive errors above the threshold and save a CSV and plot.
 
-This is a prototype, not a validated early-warning system. In particular,
-exceeding a forecast-error threshold is not proof of an injected anomaly.
+
 """
 
 import logging
@@ -224,7 +223,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
     # Configuration: edit these values for future experiments.
-    pth_Dataset: Path = Path.home() / "Desktop" / "Synthetic_Data_Generation.xlsx"
+    pth_Dataset: Path = (
+            Path(__file__).resolve().parent / "data" / "Synthetic_Data_Generation.xlsx"
+    )
     str_SensorName: str = "Sensor 1"
     int_BaselineReadings: int = 288
     tpl_ArimaOrder: tuple[int, int, int] = (1, 1, 0)
@@ -272,13 +273,38 @@ def main() -> None:
             "Positive_Anomaly_Flag": ser_PositiveFlags,
         }
     )
+    # Add model metadata to the exported results
+    df_Results["Forecast_Error_Threshold_C"] = flt_ErrorThreshold
+    df_Results["ARIMA_Order"] = str(tpl_ArimaOrder)
     df_SensorEvents: pd.DataFrame = load_sensor_events(
         pth_Dataset, str_SensorName
     )
 
+    # Evaluate ARIMA against injected anomalies
+    df_EvaluationResults: pd.DataFrame = evaluate_arima_events(
+        df_Results,
+        df_SensorEvents,
+    )
+
+    print("\n========== ARIMA EVENT EVALUATION ==========")
+    print(df_EvaluationResults.to_string(index=False))
+
+    int_DetectedEvents: int = int(
+        (df_EvaluationResults["status"] == "Detected").sum()
+    )
+
+    print(
+        f"\nEvents detected: {int_DetectedEvents}"
+        f"/{len(df_EvaluationResults)}"
+    )
+
+
     pth_OutputCsv: Path = pth_Dataset.parent / "arima_sensor_results.csv"
     pth_OutputPlot: Path = pth_Dataset.parent / "arima_sensor_results.png"
     df_Results.to_csv(pth_OutputCsv, index=False)
+    # Preserve model metadata alongside the forecast results
+    df_Results["Forecast_Error_Threshold_C"] = flt_ErrorThreshold
+    df_Results["ARIMA_Order"] = str(tpl_ArimaOrder)
 
     print("\n========== ARIMA SENSOR ANALYSIS ==========")
     print(f"Sensor: {str_SensorName}")
@@ -314,6 +340,59 @@ def main() -> None:
         pth_OutputPlot,
     )
     LOGGER.info("Plot saved: %s", pth_OutputPlot)
+
+
+def evaluate_arima_events(
+    df_Results: pd.DataFrame,
+    df_SensorEvents: pd.DataFrame,
+) -> pd.DataFrame:
+    """Evaluate ARIMA flags against labelled anomaly intervals."""
+
+    lst_EvaluationResults: list[dict[str, object]] = []
+
+    for _, ser_Event in df_SensorEvents.iterrows():
+
+        tms_EventStart: pd.Timestamp = ser_Event["start"]
+        tms_EventEnd: pd.Timestamp = ser_Event["end"]
+
+        # Find flagged readings within this anomaly event
+        ser_EventFlags: pd.Series = (
+            df_Results["DateTime"].between(
+                tms_EventStart,
+                tms_EventEnd,
+                inclusive="both"
+            )
+            & df_Results["Positive_Anomaly_Flag"]
+        )
+
+        df_MatchingFlags: pd.DataFrame = df_Results.loc[
+            ser_EventFlags
+        ]
+
+
+        if not df_MatchingFlags.empty:
+            str_Status: str = "Detected"
+
+            tms_FirstFlag: pd.Timestamp = (
+                df_MatchingFlags["DateTime"].iloc[0]
+            )
+
+            flt_DelayMinutes: float = (
+                tms_FirstFlag - tms_EventStart
+            ).total_seconds() / 60
+
+        else:
+            str_Status = "Not detected"
+            flt_DelayMinutes = float("nan")
+
+        lst_EvaluationResults.append({
+            "event_id": ser_Event["event_id"],
+            "type": ser_Event["type"],
+            "status": str_Status,
+            "delay_minutes": flt_DelayMinutes,
+        })
+
+    return pd.DataFrame(lst_EvaluationResults)
 
 
 if __name__ == "__main__":

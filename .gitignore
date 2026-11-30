@@ -42,6 +42,10 @@ results/
 outputs/
 *.log
 
+data/*_results.csv
+data/*_results.png
+data/*_evidence.json
+
 # ==============================
 # Secrets / Environment Variables
 # ==============================

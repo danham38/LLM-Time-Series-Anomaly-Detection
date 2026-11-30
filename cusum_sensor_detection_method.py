@@ -258,7 +258,9 @@ def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
 
     # Workbook and sensor configuration
-    pth_Dataset: Path = Path.home() / "Desktop" / "Synthetic_Data_Generation.xlsx"
+    pth_Dataset: Path = (
+            Path(__file__).resolve().parent / "data" / "Synthetic_Data_Generation.xlsx"
+    )
     int_SheetIndex: int = 2  # Sensor_Data worksheet
     str_RequestedSensorName: Optional[str] = None  # Defaults to first numeric sensor
 
@@ -309,6 +311,58 @@ def main() -> None:
     df_SensorEvents["end"] = pd.to_datetime(df_SensorEvents["end"])
     df_SensorEvents = df_SensorEvents.sort_values(by="start")
 
+    # Check whether ground-truth anomalies overlap the baseline period
+
+    ser_Timestamps: pd.Series = pd.to_datetime(
+        df_SensorData["DateTime"], errors="raise"
+    )
+
+    # Get the first and last timestamps used for baseline estimation
+    tms_BaselineStart: pd.Timestamp = ser_Timestamps.iloc[0]
+    tms_BaselineEnd: pd.Timestamp = ser_Timestamps.iloc[int_BaselineReadings - 1]
+
+    # Check whether each anomaly overlaps the baseline period
+    ser_OverlappingEvents: pd.Series = (
+            (df_SensorEvents["start"] <= tms_BaselineEnd)
+            & (df_SensorEvents["end"] >= tms_BaselineStart)
+    )
+
+    # Extract any overlapping anomalies
+    df_BaselineAnomalies: pd.DataFrame = df_SensorEvents.loc[
+        ser_OverlappingEvents
+    ].copy()
+
+    print("\n========== BASELINE VALIDATION ==========")
+    print(f"Baseline start: {tms_BaselineStart}")
+    print(f"Baseline end: {tms_BaselineEnd}")
+    print(f"Overlapping anomalies: {len(df_BaselineAnomalies)}")
+
+    # Evaluate CUSUM against ground-truth events
+    df_EvaluationResults: pd.DataFrame = evaluate_cusum_events(
+        df_SensorEvents,
+        ser_Timestamps,
+        lst_AlarmIntervals,
+        int_BaselineReadings,
+    )
+
+    print("\n========== CUSUM EVALUATION ==========")
+    print(df_EvaluationResults.to_string(index=False))
+
+    print("\nEvent status counts:")
+    print(df_EvaluationResults["status"].value_counts())
+
+
+    if df_BaselineAnomalies.empty:
+        print("No recorded anomalies overlap the baseline period.")
+    else:
+        print("WARNING: Anomalies overlap the baseline period.")
+        print(
+            df_BaselineAnomalies[
+                ["event_id", "start", "end", "type"]
+            ].to_string(index=False)
+        )
+
+
     # Concise terminal summary for every run.
     print("\n========== CUSUM ANALYSIS ==========")
     print(f"Sensor: {str_SensorName}")
@@ -322,6 +376,23 @@ def main() -> None:
     print(f"Alarm intervals: {len(lst_AlarmIntervals)}")
     print(f"Maximum CUSUM score: {ser_CusumScores.max():.1f}")
     print("Note: alarm intervals are not validated event-level detections.")
+
+    # Display ground-truth events
+    print("\n========== GROUND TRUTH EVENTS ==========")
+
+    print(
+        df_SensorEvents[
+            ["event_id", "type", "start", "end"]
+        ].to_string(index=False)
+    )
+
+    # Display CUSUM alarm start timestamps
+    print("\n========== CUSUM ALARM STARTS ==========")
+
+    for int_AlarmRow in lst_AlarmRows:
+        tms_AlarmTime: pd.Timestamp = ser_Timestamps.iloc[int_AlarmRow]
+        print(f"Alarm: {tms_AlarmTime}")
+
 
     # Detailed diagnostics remain available without cluttering normal runs.
     if bol_ShowDiagnostics:
@@ -403,6 +474,67 @@ def main() -> None:
         pth_OutputPlot,
     )
     print(f"\nPlot saved: {pth_OutputPlot}")
+
+
+
+def evaluate_cusum_events(
+    df_SensorEvents: pd.DataFrame,
+    ser_Timestamps: pd.Series,
+    lst_AlarmIntervals: list[tuple[int, int]],
+    int_BaselineReadings: int,
+) -> pd.DataFrame:
+    """Compare CUSUM alarm intervals with ground-truth events."""
+
+    # Convert alarm positions into timestamps
+    lst_AlarmTimes: list[tuple[pd.Timestamp, pd.Timestamp]] = [
+        (
+            ser_Timestamps.iloc[int_BaselineReadings + int_Start],
+            ser_Timestamps.iloc[int_BaselineReadings + int_End],
+        )
+        for int_Start, int_End in lst_AlarmIntervals
+    ]
+
+    lst_Results: list[dict[str, object]] = []
+
+    for _, ser_Event in df_SensorEvents.iterrows():
+
+        tms_EventStart: pd.Timestamp = ser_Event["start"]
+        tms_EventEnd: pd.Timestamp = ser_Event["end"]
+
+        # Find new alarm starts during the event
+        lst_MatchingStarts: list[pd.Timestamp] = [
+            tms_AlarmStart
+            for tms_AlarmStart, _ in lst_AlarmTimes
+            if tms_EventStart <= tms_AlarmStart <= tms_EventEnd
+        ]
+
+        if lst_MatchingStarts:
+            str_Status: str = "New alarm"
+            tms_FirstAlarm: pd.Timestamp = min(lst_MatchingStarts)
+            flt_DelayMinutes: float = (
+                tms_FirstAlarm - tms_EventStart
+            ).total_seconds() / 60
+
+        elif any(
+            tms_AlarmStart < tms_EventStart <= tms_AlarmEnd
+            for tms_AlarmStart, tms_AlarmEnd in lst_AlarmTimes
+        ):
+            str_Status = "Already active"
+            flt_DelayMinutes = float("nan")
+
+        else:
+            str_Status = "No alarm"
+            flt_DelayMinutes = float("nan")
+
+        lst_Results.append({
+            "event_id": ser_Event["event_id"],
+            "type": ser_Event["type"],
+            "status": str_Status,
+            "delay_minutes": flt_DelayMinutes,
+        })
+
+    return pd.DataFrame(lst_Results)
+
 
 
 if __name__ == "__main__":
