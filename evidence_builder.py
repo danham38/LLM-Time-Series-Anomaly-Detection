@@ -151,6 +151,14 @@ def main() -> None:
             df_Window["Forecast_Error_Threshold_C"].iloc[0]
         ),
     })
+    dict_ReferenceAnswers: dict[str, object] = build_reference_answers(
+        dict_Evidence
+    )
+
+    print("\n========== BENCHMARK REFERENCE ANSWERS ==========")
+
+    for str_Question, obj_Answer in dict_ReferenceAnswers.items():
+        print(f"{str_Question}: {obj_Answer}")
 
 
     # Step 3: Display results
@@ -221,12 +229,12 @@ def render_natural_language_evidence(
 
 
 
+
 def build_reference_answers(
     dict_Evidence: dict[str, object],
 ) -> dict[str, object]:
     """Calculate reference answers for the LLM benchmark."""
 
-    # Extract values from the evidence
     int_ReadingCount: int = int(dict_Evidence["reading_count"])
     int_FlaggedReadings: int = int(dict_Evidence["flagged_readings"])
 
@@ -238,6 +246,9 @@ def build_reference_answers(
         dict_Evidence["forecast_error_threshold_c"]
     )
 
+    if int_ReadingCount <= 0:
+        raise ValueError("Reading count must be positive.")
+
     # Q1: Number of flagged readings
     int_Q1: int = int_FlaggedReadings
 
@@ -247,19 +258,18 @@ def build_reference_answers(
         2,
     )
 
-    # Q3: Amount by which the maximum error exceeded the threshold
+    # Q3: Maximum error exceeding the detection threshold
     flt_Q3: float = round(
         flt_MaximumError - flt_Threshold,
         4,
     )
 
-    dict_ReferenceAnswers: dict[str, object] = {
+    return {
         "Q1": int_Q1,
         "Q2": flt_Q2,
         "Q3": flt_Q3,
     }
 
-    return dict_ReferenceAnswers
 
 
 
