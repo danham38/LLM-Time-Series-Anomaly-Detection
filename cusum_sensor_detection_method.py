@@ -262,7 +262,7 @@ def main() -> None:
             Path(__file__).resolve().parent / "data" / "Synthetic_Data_Generation.xlsx"
     )
     int_SheetIndex: int = 2  # Sensor_Data worksheet
-    str_RequestedSensorName: Optional[str] = None  # Defaults to first numeric sensor
+    str_RequestedSensorName: Optional[str] = "Sensor 1"  # Defaults to first numeric sensor
 
     # 288 readings x 5 minutes = 24 hours (assumes regular timestamps).
     int_BaselineReadings: int = 288
@@ -316,6 +316,33 @@ def main() -> None:
     ser_Timestamps: pd.Series = pd.to_datetime(
         df_SensorData["DateTime"], errors="raise"
     )
+
+    # Export per-reading CUSUM results for detector comparison
+    ser_CusumAlarms: pd.Series = (
+        ser_CusumScores.gt(flt_DecisionThreshold)
+        .astype("boolean")
+        .mask(ser_CusumScores.isna(), pd.NA)
+    )
+
+    df_CusumResults: pd.DataFrame = pd.DataFrame({
+        "DateTime": (
+            ser_Timestamps.iloc[int_BaselineReadings:].to_numpy()
+        ),
+        "Actual_Temperature_C": ser_TestTemperatures.to_numpy(),
+        "CUSUM_Score": ser_CusumScores.to_numpy(),
+        "CUSUM_Threshold": flt_DecisionThreshold,
+        "CUSUM_Alarm": ser_CusumAlarms.to_numpy()
+    })
+
+    pth_OutputCSV: Path = (
+            pth_Dataset.parent / "cusum_sensor_results.csv"
+    )
+
+    df_CusumResults.to_csv(pth_OutputCSV, index=False)
+
+    print("\n========== CUSUM EXPORT ==========")
+    print(f"Exported readings: {len(df_CusumResults)}")
+    print(f"CSV saved: {pth_OutputCSV}")
 
     # Get the first and last timestamps used for baseline estimation
     tms_BaselineStart: pd.Timestamp = ser_Timestamps.iloc[0]
