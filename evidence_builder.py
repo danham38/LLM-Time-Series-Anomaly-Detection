@@ -151,6 +151,34 @@ def main() -> None:
             df_Window["Forecast_Error_Threshold_C"].iloc[0]
         ),
     })
+
+    # Generate daily temporal evidence
+    dict_DailyEvidence: dict[str, object] = build_daily_arima_evidence(
+        df_Window,
+        dict_Evidence,
+    )
+
+    print("\n========== DAILY ARIMA EVIDENCE ==========")
+
+    for dict_Day in dict_DailyEvidence["daily_breakdown"]:
+        print(dict_Day)
+
+    # Save a separate daily evidence file
+    pth_DailyOutput: Path = (
+        pth_Results.parent / "arima_daily_evidence.json"
+    )
+
+    pth_DailyOutput.write_text(
+        json.dumps(
+            dict_DailyEvidence,
+            indent=2,
+            allow_nan=False,
+        ),
+        encoding="utf-8",
+    )
+
+    print(f"\nDaily evidence saved: {pth_DailyOutput}")
+
     dict_ReferenceAnswers: dict[str, object] = build_reference_answers(
         dict_Evidence
     )
@@ -270,6 +298,63 @@ def build_reference_answers(
         "Q3": flt_Q3,
     }
 
+
+
+
+def build_daily_arima_evidence(
+    df_Window: pd.DataFrame,
+    dict_Evidence: dict[str, object],
+) -> dict[str, object]:
+    """Generate a daily breakdown of ARIMA evidence."""
+
+    lst_DailyRecords: list[dict[str, object]] = []
+
+    # Ensure readings are in chronological order
+    df_Sorted: pd.DataFrame = df_Window.sort_values(
+        by="DateTime"
+    )
+
+    # Group readings by calendar day
+    for dat_Day, df_Day in df_Sorted.groupby(
+        df_Sorted["DateTime"].dt.date,
+        sort=True,
+    ):
+
+        ser_Flags: pd.Series = (
+            df_Day["Positive_Anomaly_Flag"]
+            .fillna(False)
+            .astype(bool)
+        )
+
+        int_FlaggedReadings: int = int(ser_Flags.sum())
+
+        flt_MaximumError: float = float(
+            df_Day["Forecast_Error_C"].max()
+        )
+
+        str_FirstFlag: Optional[str] = None
+
+        if int_FlaggedReadings > 0:
+            tms_FirstFlag: pd.Timestamp = pd.Timestamp(
+                df_Day.loc[ser_Flags, "DateTime"].min()
+            )
+            str_FirstFlag = tms_FirstFlag.isoformat()
+
+        lst_DailyRecords.append({
+            "date": dat_Day.isoformat(),
+            "reading_count": len(df_Day),
+            "flagged_readings": int_FlaggedReadings,
+            "maximum_forecast_error_c": flt_MaximumError,
+            "first_flag_timestamp": str_FirstFlag,
+        })
+
+    # Extend the existing canonical evidence record
+    dict_DailyEvidence: dict[str, object] = {
+        **dict_Evidence,
+        "daily_breakdown": lst_DailyRecords,
+    }
+
+    return dict_DailyEvidence
 
 
 
