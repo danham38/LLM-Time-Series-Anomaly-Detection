@@ -259,7 +259,7 @@ def main() -> None:
 
     # Workbook and sensor configuration
     pth_Dataset: Path = (
-            Path(__file__).resolve().parent / "data" / "Synthetic_Data_Generation.xlsx"
+            Path(__file__).resolve().parent.parent / "data" / "Synthetic_Data_Generation.xlsx"
     )
     int_SheetIndex: int = 2  # Sensor_Data worksheet
     str_RequestedSensorName: Optional[str] = "Sensor 1"  # Defaults to first numeric sensor

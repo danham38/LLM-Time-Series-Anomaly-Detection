@@ -1,6 +1,7 @@
 import pandas as pd
+from pathlib import Path
 
-from threshold_detector import (
+from analytics.threshold_detector import (
     detect_threshold_breaches,
     identify_breach_events
 )
@@ -61,6 +62,8 @@ def run_threshold_experiment(
 if __name__ == "__main__":
 
     run_threshold_experiment(
-        "data/Synthetic_Data_Generation.xlsx",
+        str(Path(__file__).resolve().parent.parent
+                    / "data"
+                    / "Synthetic_Data_Generation.xlsx"),
         "Sensor 1"
     )

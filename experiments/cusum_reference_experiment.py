@@ -3,7 +3,7 @@ from typing import Optional
 
 import pandas as pd
 
-from cusum_sensor_detection_method import (
+from analytics.cusum_sensor_detection_method import (
     estimate_baseline,
     calculate_upper_cusum,
     extract_alarm_intervals,
@@ -123,7 +123,7 @@ def calculate_bounded_cusum(
 def run_cusum_experiment() -> None:
 
     pth_Dataset: Path = (
-        Path(__file__).resolve().parent
+        Path(__file__).resolve().parent.parent
         / "data"
         / "Synthetic_Data_Generation.xlsx"
     )

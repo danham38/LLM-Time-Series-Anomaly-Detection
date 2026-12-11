@@ -224,7 +224,7 @@ def main() -> None:
 
     # Configuration: edit these values for future experiments.
     pth_Dataset: Path = (
-            Path(__file__).resolve().parent / "data" / "Synthetic_Data_Generation.xlsx"
+            Path(__file__).resolve().parent.parent / "data" / "Synthetic_Data_Generation.xlsx"
     )
     str_SensorName: str = "Sensor 1"
     int_BaselineReadings: int = 288

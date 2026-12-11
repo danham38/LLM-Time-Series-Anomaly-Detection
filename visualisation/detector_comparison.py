@@ -3,10 +3,10 @@ from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from threshold_detector import detect_threshold_breaches
+from analytics.threshold_detector import detect_threshold_breaches
 
 
-pth_Project: Path = Path(__file__).resolve().parent
+pth_Project: Path = Path(__file__).resolve().parent.parent
 pth_Data: Path = pth_Project / "data"
 
 pth_Dataset: Path = pth_Data / "Synthetic_Data_Generation.xlsx"

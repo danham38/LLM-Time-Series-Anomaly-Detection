@@ -7,7 +7,7 @@ Run:
 import pandas as pd
 import pytest
 
-from cusum_sensor_detection_method import (
+from analytics.cusum_sensor_detection_method import (
     calculate_upper_cusum,
     estimate_baseline,
     find_alarm_start_rows,
