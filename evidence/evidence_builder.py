@@ -100,7 +100,7 @@ def main() -> None:
 
     # File configuration
     pth_Results: Path = (
-        Path(__file__).resolve().parent
+        Path(__file__).resolve().parent.parent
         / "data"
         / "arima_sensor_results.csv"
     )

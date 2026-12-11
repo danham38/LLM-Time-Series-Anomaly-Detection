@@ -1,8 +1,4 @@
-"""Pilot: compare JSON vs natural-language ARIMA evidence using local Ollama.
 
-Python 3.9-compatible. Run beside evidence_builder.py in the PyCharm project.
-The model never receives Python's reference answers.
-"""
 
 import csv
 import json
@@ -12,7 +8,7 @@ from typing import Any, Optional
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from evidence_builder import build_reference_answers, render_natural_language_evidence
+from evidence.evidence_builder import build_reference_answers, render_natural_language_evidence
 
 
 OLLAMA_URL: str = "http://localhost:11434"
@@ -104,7 +100,7 @@ def is_correct(str_Question: str, obj_Answer: object, obj_Reference: object) -> 
 
 
 def main() -> None:
-    pth_DataDir: Path = Path(__file__).resolve().parent / "data"
+    pth_DataDir: Path = Path(__file__).resolve().parent.parent / "data"
     pth_Evidence: Path = pth_DataDir / "arima_evidence.json"
     pth_Results: Path = pth_DataDir / "llm_experiment_results.csv"
 
@@ -166,17 +162,19 @@ def main() -> None:
         })
 
     pth_DataDir.mkdir(parents=True, exist_ok=True)
+
     bol_FileExists: bool = pth_Results.exists()
     with pth_Results.open("a", encoding="utf-8", newline="") as obj_File:
         obj_Writer: csv.DictWriter = csv.DictWriter(
+
             obj_File, fieldnames=list(lst_Results[0].keys())
+
         )
         if not bol_FileExists:
             obj_Writer.writeheader()
         obj_Writer.writerows(lst_Results)
 
     print(f"\nExperiment results saved: {pth_Results}")
-    print("This is a pilot, not a generalisable comparison of evidence formats.")
 
 
 if __name__ == "__main__":
