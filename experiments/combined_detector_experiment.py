@@ -79,7 +79,18 @@ def evaluate_strategy(
             "fresh_delay_min": flt_FreshDelay,
         })
 
-    df_EventResults: pd.DataFrame = pd.DataFrame(lst_EventResults)
+    df_EventResults: pd.DataFrame = pd.DataFrame(
+        lst_EventResults,
+        columns=[
+            "strategy",
+            "event_id",
+            "any_flag",
+            "fresh_alarm",
+            "already_active_at_start",
+            "first_flag_delay_min",
+            "fresh_delay_min",
+        ]
+    )
     dict_Metrics: dict[str, object] = {
         "strategy": str_FlagColumn,
         "TP": int_TP, "FP": int_FP, "TN": int_TN, "FN": int_FN,
@@ -97,9 +108,11 @@ def evaluate_strategy(
     return dict_Metrics, df_EventResults
 
 
-def main() -> None:
-    pth_Dataset: Path = Path(__file__).resolve().parent.parent / "data" / "Synthetic_Data_Generation.xlsx"
-    str_SensorName: str = "Sensor 1"
+def run_sensor_experiment(
+    pth_Dataset: Path,
+    str_SensorName: str,
+    bol_Export: bool = True,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     int_ArimaTraining: int = 288
     tpl_ArimaOrder: tuple[int, int, int] = (1, 1, 0)
     int_WarmupReadings: int = 20
@@ -122,9 +135,53 @@ def main() -> None:
     if df_Events.empty:
         raise ValueError("No labelled events for selected sensor.")
     tms_EvaluationStart: pd.Timestamp = ser_Timestamps.iloc[int_EvaluationStart]
-    # For this synthetic experiment all labelled events must lie in evaluation.
-    if (df_Events["start"].lt(tms_EvaluationStart) | df_Events["end"].gt(ser_Timestamps.iloc[-1])).any():
-        raise ValueError("Labelled event outside evaluation period; review this sensor's split.")
+    tms_EvaluationEnd: pd.Timestamp = ser_Timestamps.iloc[-1]
+
+    # Identify events that fall entirely within evaluation.
+    ser_EligibleEvents: pd.Series = (
+            df_Events["start"].ge(tms_EvaluationStart)
+            & df_Events["end"].le(tms_EvaluationEnd)
+    )
+
+    # Identify events that overlap the evaluation period.
+    ser_OverlappingEvents: pd.Series = (
+            df_Events["end"].ge(tms_EvaluationStart)
+            & df_Events["start"].le(tms_EvaluationEnd)
+    )
+
+    df_EvaluationEvents: pd.DataFrame = (
+        df_Events.loc[ser_EligibleEvents].copy()
+    )
+
+    int_OutsideEvents: int = int(
+        (~ser_OverlappingEvents).sum()
+    )
+
+    int_BoundaryEvents: int = int(
+        (ser_OverlappingEvents & ~ser_EligibleEvents).sum()
+    )
+
+    tms_DataStart: pd.Timestamp = ser_Timestamps.iloc[0]
+    tms_ArimaCalibrationEnd: pd.Timestamp = (
+        ser_Timestamps.iloc[int_ArimaTraining - 1]
+    )
+    tms_CusumCalibrationEnd: pd.Timestamp = (
+        ser_Timestamps.iloc[int_CusumBaseline - 1]
+    )
+
+    int_ArimaCalibrationEvents: int = int(
+        (
+                df_Events["start"].le(tms_ArimaCalibrationEnd)
+                & df_Events["end"].ge(tms_DataStart)
+        ).sum()
+    )
+
+    int_CusumCalibrationEvents: int = int(
+        (
+                df_Events["start"].le(tms_CusumCalibrationEnd)
+                & df_Events["end"].ge(tms_DataStart)
+        ).sum()
+    )
 
     # 1. Selected ARIMA: fixed parameters, causal one-step forecasts.
     ser_Training: pd.Series = ser_Temperatures.iloc[:int_ArimaTraining]
@@ -197,8 +254,20 @@ def main() -> None:
     lst_EventTables: list[pd.DataFrame] = []
     for str_Strategy in ["ARIMA", "CUSUM", "OR", "AND"]:
         dict_Metrics, df_EventResults = evaluate_strategy(
-            df_Evaluation, df_Events, f"{str_Strategy}_Flag", f"{str_Strategy}_New_Alarm"
+            df_Evaluation,
+            df_EvaluationEvents,
+            f"{str_Strategy}_Flag",
+            f"{str_Strategy}_New_Alarm"
         )
+        dict_Metrics["sensor"] = str_SensorName
+        dict_Metrics["total_labelled_events"] = len(df_Events)
+        dict_Metrics["eligible_events"] = len(df_EvaluationEvents)
+        dict_Metrics["outside_events"] = int_OutsideEvents
+        dict_Metrics["boundary_events"] = int_BoundaryEvents
+        dict_Metrics["arima_calibration_events"] = int_ArimaCalibrationEvents
+        dict_Metrics["cusum_calibration_events"] = int_CusumCalibrationEvents
+
+        df_EventResults["sensor"] = str_SensorName
         lst_Metrics.append(dict_Metrics)
         lst_EventTables.append(df_EventResults)
     df_Metrics: pd.DataFrame = pd.DataFrame(lst_Metrics)
@@ -211,22 +280,44 @@ def main() -> None:
     print(f"Evaluation readings: {len(df_Evaluation)}")
     print(f"Labelled positive readings: {int(df_Evaluation['Ground_Truth_Anomaly'].sum())}")
     print(f"Labelled events: {len(df_Events)}")
+    print(f"Eligible events: {len(df_EvaluationEvents)}")
+    print(f"Outside evaluation events: {int_OutsideEvents}")
+    print(f"Boundary-crossing events: {int_BoundaryEvents}")
+    print(f"ARIMA calibration events: {int_ArimaCalibrationEvents}")
+    print(f"CUSUM calibration events: {int_CusumCalibrationEvents}")
     print("\nReading and event metrics (rates expressed as fractions):")
     print(df_Metrics.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
     print("\nEvent details:")
     print(df_AllEvents.to_string(index=False))
 
     # 5. Export separately from the original detector outputs.
-    str_SensorId: str = str_SensorName.lower().replace(" ", "_")
-    for str_FileName, df_Output in [
-        ("arima_selected", df_Arima), ("cusum_selected", df_Cusum),
-        ("combined_detector_readings", df_Evaluation), ("combined_detector_metrics", df_Metrics),
-        ("combined_detector_events", df_AllEvents),
-    ]:
-        pth_Output: Path = pth_Dataset.parent / f"{str_FileName}_{str_SensorId}.csv"
-        df_Output.to_csv(pth_Output, index=False)
-        print(f"Saved: {pth_Output}")
+    if bol_Export:
+        str_SensorId: str = str_SensorName.lower().replace(" ", "_")
 
+        for str_FileName, df_Output in [
+            ("arima_selected", df_Arima),
+            ("cusum_selected", df_Cusum),
+            ("combined_detector_readings", df_Evaluation),
+            ("combined_detector_metrics", df_Metrics),
+            ("combined_detector_events", df_AllEvents),
+        ]:
+            pth_Output: Path = (
+                    pth_Dataset.parent / f"{str_FileName}_{str_SensorId}.csv"
+            )
+
+            df_Output.to_csv(pth_Output, index=False)
+            print(f"Saved: {pth_Output}")
+
+    return df_Metrics, df_AllEvents
+
+def main() -> None:
+    pth_Dataset: Path = (
+            Path(__file__).resolve().parent.parent
+            / "data"
+            / "Synthetic_Data_Generation.xlsx"
+    )
+
+    run_sensor_experiment(pth_Dataset, "Sensor 1")
 
 if __name__ == "__main__":
     main()
