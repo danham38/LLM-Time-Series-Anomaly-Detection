@@ -10,8 +10,8 @@ pth_Project: Path = Path(__file__).resolve().parent.parent
 pth_Data: Path = pth_Project / "data"
 
 pth_Dataset: Path = pth_Data / "Synthetic_Data_Generation.xlsx"
-pth_ARIMA: Path = pth_Data / "arima_sensor_results.csv"
-pth_CUSUM: Path = pth_Data / "cusum_sensor_results.csv"
+pth_ARIMA: Path = Path(__file__).resolve().parents[1] / "results/detectors" / "arima_sensor_results.csv"
+pth_CUSUM: Path = Path(__file__).resolve().parents[1] / "results/detectors" / "cusum_sensor_results.csv"
 
 str_SensorName: str = "Sensor 1"
 
@@ -279,8 +279,9 @@ def plot_detector_comparison(
     fig_Figure.autofmt_xdate()
     fig_Figure.tight_layout()
 
+    (Path(__file__).resolve().parents[1] / "results/figures").mkdir(parents=True, exist_ok=True)
     fig_Figure.savefig(
-        pth_Data / "detector_comparison.png",
+        Path(__file__).resolve().parents[1] / "results/figures" / "detector_comparison.png",
         dpi=300,
         bbox_inches="tight"
     )

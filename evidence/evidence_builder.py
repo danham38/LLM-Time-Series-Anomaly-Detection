@@ -100,9 +100,7 @@ def main() -> None:
 
     # File configuration
     pth_Results: Path = (
-        Path(__file__).resolve().parent.parent
-        / "data"
-        / "arima_sensor_results.csv"
+        Path(__file__).resolve().parents[1] / "results/detectors" / "arima_sensor_results.csv"
     )
 
     str_SensorName: str = "Sensor 1"
@@ -164,8 +162,9 @@ def main() -> None:
         print(dict_Day)
 
     # Save a separate daily evidence file
+    (Path(__file__).resolve().parents[1] / "outputs/evidence").mkdir(parents=True, exist_ok=True)
     pth_DailyOutput: Path = (
-        pth_Results.parent / "arima_daily_evidence.json"
+        Path(__file__).resolve().parents[1] / "outputs/evidence" / "arima_daily_evidence.json"
     )
 
     pth_DailyOutput.write_text(
@@ -212,8 +211,9 @@ def main() -> None:
     print(str_EvidenceJson)
 
     # Save the evidence for later LLM experiments
+    (Path(__file__).resolve().parents[1] / "outputs/evidence").mkdir(parents=True, exist_ok=True)
     pth_OutputJson: Path = (
-        pth_Results.parent / "arima_evidence.json"
+        Path(__file__).resolve().parents[1] / "outputs/evidence" / "arima_evidence.json"
     )
 
     pth_OutputJson.write_text(

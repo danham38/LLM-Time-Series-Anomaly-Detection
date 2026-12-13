@@ -301,8 +301,9 @@ def run_sensor_experiment(
             ("combined_detector_metrics", df_Metrics),
             ("combined_detector_events", df_AllEvents),
         ]:
+            (Path(__file__).resolve().parents[1] / "results/combined").mkdir(parents=True, exist_ok=True)
             pth_Output: Path = (
-                    pth_Dataset.parent / f"{str_FileName}_{str_SensorId}.csv"
+                    Path(__file__).resolve().parents[1] / "results/combined" / f"{str_FileName}_{str_SensorId}.csv"
             )
 
             df_Output.to_csv(pth_Output, index=False)

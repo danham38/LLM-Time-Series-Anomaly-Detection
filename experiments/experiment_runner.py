@@ -101,8 +101,9 @@ def is_correct(str_Question: str, obj_Answer: object, obj_Reference: object) -> 
 
 def main() -> None:
     pth_DataDir: Path = Path(__file__).resolve().parent.parent / "data"
-    pth_Evidence: Path = pth_DataDir / "arima_evidence.json"
-    pth_Results: Path = pth_DataDir / "llm_experiment_results.csv"
+    pth_Evidence: Path = Path(__file__).resolve().parents[1] / "outputs/evidence" / "arima_evidence.json"
+    (Path(__file__).resolve().parents[1] / "results/llm").mkdir(parents=True, exist_ok=True)
+    pth_Results: Path = Path(__file__).resolve().parents[1] / "results/llm" / "llm_experiment_results.csv"
 
     with pth_Evidence.open("r", encoding="utf-8") as obj_File:
         dict_Evidence: dict[str, object] = json.load(obj_File)

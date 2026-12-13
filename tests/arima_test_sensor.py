@@ -115,7 +115,7 @@ def test_main_training_split_errors_and_flags(monkeypatch: pytest.MonkeyPatch, t
         pd.testing.assert_series_equal(obj_Call.call_args.args[0], df_Data["Sensor 1"].iloc[:288])
     pd.testing.assert_series_equal(obj_Forecast.call_args.args[1], df_Data["Sensor 1"].iloc[288:])
     df_Output: pd.DataFrame = pd.read_csv(
-        tmp_path / "data" / "arima_sensor_results.csv", parse_dates=["DateTime"]
+        tmp_path / "results/detectors" / "arima_sensor_results.csv", parse_dates=["DateTime"]
     )
     assert df_Output["DateTime"].tolist() == df_Data["DateTime"].iloc[288:].tolist()
     assert df_Output["Forecast_Error_C"].iloc[:4].tolist() == pytest.approx([-2., 0.5, 1., 1.5])

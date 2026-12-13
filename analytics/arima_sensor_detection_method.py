@@ -299,8 +299,10 @@ def main() -> None:
     )
 
 
-    pth_OutputCsv: Path = pth_Dataset.parent / "arima_sensor_results.csv"
-    pth_OutputPlot: Path = pth_Dataset.parent / "arima_sensor_results.png"
+    (Path(__file__).resolve().parents[1] / "results/detectors").mkdir(parents=True, exist_ok=True)
+    pth_OutputCsv: Path = Path(__file__).resolve().parents[1] / "results/detectors" / "arima_sensor_results.csv"
+    (Path(__file__).resolve().parents[1] / "results/figures").mkdir(parents=True, exist_ok=True)
+    pth_OutputPlot: Path = Path(__file__).resolve().parents[1] / "results/figures" / "arima_sensor_results.png"
     df_Results.to_csv(pth_OutputCsv, index=False)
     # Preserve model metadata alongside the forecast results
     df_Results["Forecast_Error_Threshold_C"] = flt_ErrorThreshold

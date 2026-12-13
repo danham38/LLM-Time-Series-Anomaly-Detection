@@ -334,8 +334,9 @@ def main() -> None:
         "CUSUM_Alarm": ser_CusumAlarms.to_numpy()
     })
 
+    (Path(__file__).resolve().parents[1] / "results/detectors").mkdir(parents=True, exist_ok=True)
     pth_OutputCSV: Path = (
-            pth_Dataset.parent / "cusum_sensor_results.csv"
+            Path(__file__).resolve().parents[1] / "results/detectors" / "cusum_sensor_results.csv"
     )
 
     df_CusumResults.to_csv(pth_OutputCSV, index=False)
@@ -488,7 +489,8 @@ def main() -> None:
 
     # Preserve the original graph.
     idx_PlotAxis: pd.Index = get_plot_axis(df_SensorData)
-    pth_OutputPlot: Path = pth_Dataset.parent / "cusum_sensor_results.png"
+    (Path(__file__).resolve().parents[1] / "results/figures").mkdir(parents=True, exist_ok=True)
+    pth_OutputPlot: Path = Path(__file__).resolve().parents[1] / "results/figures" / "cusum_sensor_results.png"
     plot_results(
         idx_PlotAxis,
         ser_Temperatures,

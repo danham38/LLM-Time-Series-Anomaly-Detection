@@ -42,8 +42,6 @@ results/
 outputs/
 *.log
 
-data/*_results.csv
-data/*_results.png
 data/*_evidence.json
 data/*.png
 # Generated experimental results

@@ -17,8 +17,9 @@ def main() -> None:
         pth_ProjectRoot / "data" / "Synthetic_Data_Generation.xlsx"
     )
 
+    (Path(__file__).resolve().parents[1] / "results/multi_sensor_validation").mkdir(parents=True, exist_ok=True)
     pth_Results: Path = (
-        pth_ProjectRoot / "data" / "multi_sensor_validation"
+        Path(__file__).resolve().parents[1] / "results/multi_sensor_validation"
     )
 
     pth_Results.mkdir(parents=True, exist_ok=True)
